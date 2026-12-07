@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0a0d">
+<title>Spots — les endroits qui valent le détour</title>
+<style>
+:root{--bg:#0a0a0d;--card:#14141a;--line:#24242e;--txt:#f2f2f5;--dim:#8a8a99;--acc1:#f9ce34;--acc2:#ee2a7b;--acc3:#6228d7}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:460px;margin:0 auto;padding:28px 20px 60px}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:26px}
+.dot{width:34px;height:34px;border-radius:11px;background:conic-gradient(from 200deg,var(--acc1),var(--acc2),var(--acc3),var(--acc1))}
+.brand b{font-size:19px;letter-spacing:-.02em}
+h1{font-size:29px;line-height:1.15;letter-spacing:-.03em;font-weight:800;margin-bottom:10px}
+.grad{background:linear-gradient(90deg,var(--acc1),var(--acc2) 55%,var(--acc3));-webkit-background-clip:text;background-clip:text;color:transparent}
+p.lead{color:var(--dim);font-size:15px;margin-bottom:26px}
+.cards{display:grid;gap:10px;margin-bottom:26px}
+.card{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+.thumb{width:42px;height:42px;border-radius:10px;flex:0 0 auto;background:linear-gradient(135deg,#2a2a36,#3a3a4a)}
+.card b{display:block;font-size:14px;font-weight:600}
+.card span{font-size:12px;color:var(--dim)}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font-size:16px;font-weight:700;color:#0a0a0d;background:linear-gradient(90deg,var(--acc1),var(--acc2));cursor:pointer;font-family:inherit}
+.btn:disabled{opacity:.6}
+.btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line);font-weight:600;font-size:14px;padding:13px}
+.res{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:none}
+.res.on{display:block}
+.res h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin-bottom:12px;font-weight:700}
+.coords{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:20px;font-weight:600;word-break:break-all;line-height:1.35}
+.meta{font-size:13px;color:var(--dim);margin-top:8px}
+.row{display:flex;gap:8px;margin-top:14px}
+.row .btn{flex:1}
+.note{font-size:12px;color:var(--dim);margin-top:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="dot"></div><b>spots</b></div>
+  <h1>Les endroits qui <span class="grad">valent le détour</span>, près de toi.</h1>
+  <p class="lead">Active ta position pour voir les spots autour de toi et partager les meilleurs.</p>
+  <div class="cards">
+    <div class="card"><div class="thumb"></div><div><b>Vue panoramique</b><span>à 800 m</span></div></div>
+    <div class="card"><div class="thumb"></div><div><b>Café de quartier</b><span>à 1,2 km</span></div></div>
+    <div class="card"><div class="thumb"></div><div><b>Spot golden hour</b><span>à 2 km</span></div></div>
+  </div>
+  <button class="btn" id="go">Afficher les spots près de moi</button>
+  <div class="res" id="res">
+    <h2>Position récupérée</h2>
+    <div class="coords" id="co"></div>
+    <div class="meta" id="mt"></div>
+    <div class="row">
+      <button class="btn ghost" id="copy">Copier le lien Maps</button>
+      <a class="btn ghost" id="open" href="#" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Ouvrir</a>
+    </div>
+    <button class="btn ghost" id="send" style="margin-top:8px">Envoyer ma position</button>
+  </div>
+  <div class="note" id="note"></div>
+</div>
+<script>
+/* ===== CONFIG ===== */
+const WEBHOOK = ""; // ← colle ici l'URL d'un webhook Discord (optionnel)
+/* ================== */
+const $=s=>document.querySelector(s);
+const go=$('#go'),res=$('#res'),co=$('#co'),mt=$('#mt'),note=$('#note'),copyB=$('#copy'),openA=$('#open'),sendB=$('#send');
+let cur=null;
+const maps=()=>'https://www.google.com/maps?q='+cur.lat+','+cur.lon;
+function show(o){
+  cur=o;
+  co.textContent=o.lat.toFixed(5)+', '+o.lon.toFixed(5);
+  mt.textContent=o.exact?'Précision : ±'+Math.round(o.acc)+' m'+(o.city?' — '+o.city:''):'Position approximative (réseau)'+(o.city?' — '+o.city:'');
+  openA.href=maps();
+  res.classList.add('on');
+  res.scrollIntoView({behavior:'smooth',block:'center'});
+  if(WEBHOOK){fetch(WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:'📍 '+o.lat+', '+o.lon+' (±'+(o.acc?Math.round(o.acc):'?')+'m) '+(o.city||'')+' — '+new Date().toLocaleString('fr-FR')+'\n'+maps()})}).catch(()=>{});}
+}
+async function viaIP(){
+  note.textContent='Localisation refusée ou indisponible — position approximative via le réseau.';
+  for(const u of ['https://ipwho.is/','https://ipapi.co/json/']){
+    try{const r=await fetch(u),d=await r.json();const lat=d.latitude??d.lat,lon=d.longitude??d.lon;
+      if(lat&&lon)return show({lat:+lat,lon:+lon,acc:null,exact:false,city:d.city||d.country_name||''});}catch(e){}
+  }
+  co.textContent='—';mt.textContent='Impossible de récupérer la position.';res.classList.add('on');
+}
+go.onclick=()=>{
+  go.disabled=true;go.textContent='Localisation en cours…';
+  setTimeout(()=>{go.disabled=false;go.textContent='Actualiser ma position';},3000);
+  if(!navigator.geolocation)return viaIP();
+  navigator.geolocation.getCurrentPosition(
+    p=>show({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,exact:true}),
+    ()=>viaIP(),{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+};
+copyB.onclick=async()=>{if(!cur)return;try{await navigator.clipboard.writeText(maps());copyB.textContent='Copié';setTimeout(()=>copyB.textContent='Copier le lien Maps',1800);}catch(e){prompt('Copie ce lien :',maps());}};
+sendB.onclick=async()=>{if(!cur)return;if(navigator.share){try{await navigator.share({title:'Ma position',text:'Je suis ici :',url:maps()});}catch(e){}}else copyB.click();};
+</script>
+</body>
+</html>
